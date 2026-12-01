@@ -56,8 +56,28 @@ class RogueVector : public std::vector<T> {
   void setSize(size_t size);
 };
 
-// Clang/LLVM implementation
-#if defined(__clang__) || defined(__EMSCRIPTEN__)
+// Microsoft STL (including clang-cl). Preserve the iterator proxy in Debug.
+#if defined(_MSVC_STL_VERSION)
+
+template <typename T>
+void RogueVector<T>::setData(T* data) {
+  using Storage = std::_Vector_val<std::_Simple_types<T>>;
+  static_assert(sizeof(std::vector<T>) == sizeof(Storage) &&
+                alignof(std::vector<T>) == alignof(Storage),
+                "RogueVector requires the Microsoft STL vector storage layout");
+  auto& storage = reinterpret_cast<Storage&>(static_cast<std::vector<T>&>(*this));
+  storage._Myfirst = data;
+}
+
+template <typename T>
+void RogueVector<T>::setSize(size_t size) {
+  using Storage = std::_Vector_val<std::_Simple_types<T>>;
+  auto& storage = reinterpret_cast<Storage&>(static_cast<std::vector<T>&>(*this));
+  storage._Mylast = storage._Myend = storage._Myfirst + size;
+}
+
+// libc++ implementation
+#elif defined(_LIBCPP_VERSION)
 
 // TODO: this is a big hack that relies on clang/libcpp not changing the memory
 //       layout of the std::vector (very dangerous, but works for now...)
@@ -72,8 +92,8 @@ void RogueVector<T>::setSize(size_t size) {
     *(start+2) = *start + size;
 }
 
-// Linux implementation
-#elif defined(OS_LINUX) || defined(OS_MINGW)
+// libstdc++ implementation (including MinGW).
+#elif defined(__GLIBCXX__)
 
 template <typename T>
 void RogueVector<T>::setData(T* data) { this->_M_impl._M_start = data; }
@@ -82,20 +102,6 @@ template <typename T>
 void RogueVector<T>::setSize(size_t size) {
   this->_M_impl._M_finish = this->_M_impl._M_start + size;
   this->_M_impl._M_end_of_storage = this->_M_impl._M_start + size;
-}
-
-// Windows implementation
-#elif defined(OS_WIN32)
-
-template <typename T>
-void RogueVector<T>::setData(T* data) {
-  this->_Myfirst() = data;
-}
-
-template <typename T>
-void RogueVector<T>::setSize(size_t size) {
-  this->_Mylast() = this->_Myfirst() + size;
-  this->_Myend() = this->_Myfirst() + size;
 }
 
 #endif

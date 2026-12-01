@@ -142,7 +142,7 @@ void PhantomBuffer<T>::releaseForWrite(int released) {
   else if (_writeWindow.end > _bufferSize) {
     int beginIdx = (std::max)(_writeWindow.begin, (int)_bufferSize);
     T* first  = &_buffer[beginIdx];
-    T* last   = &_buffer[_writeWindow.end];
+    T* last   = _buffer.data() + _writeWindow.end;
     T* result = &_buffer[beginIdx - _bufferSize];
     fastcopy(result, first, last-first);
   }

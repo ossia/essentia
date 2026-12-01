@@ -21,9 +21,9 @@
 #define ESSENTIA_FFTW_H
 
 #include "algorithm.h"
-#include "threading.h"
+#include <ossia/audio/fft.hpp>
 #include <complex>
-#include <fftw3.h>
+#include <optional>
 
 namespace essentia {
 namespace standard {
@@ -35,12 +35,10 @@ class FFTW : public Algorithm {
   Output<std::vector<std::complex<Real> > > _fft;
 
  public:
-  FFTW() : _fftPlan(0), _input(0), _output(0) {
+  FFTW() {
     declareInput(_signal, "frame", "the input audio frame");
     declareOutput(_fft, "fft", "the FFT of the input frame");
   }
-
-  ~FFTW();
 
   void declareParameters() {
     declareParameter("size", "the expected size of the input frame. This is purely optional and only targeted at optimizing the creation time of the FFT object", "[1,inf)", 1024);
@@ -54,17 +52,10 @@ class FFTW : public Algorithm {
   static const char* description;
 
  protected:
-  friend class IFFTW;
-  friend class FFTWComplex;
-  friend class IFFTWComplex;
-  static ForcedMutex globalFFTWMutex;
+  std::optional<ossia::exact_fft> _fftPlan;
+  std::size_t _fftPlanSize = 0;
 
-  fftwf_plan _fftPlan;
-  int _fftPlanSize;
-  Real* _input;
-  std::complex<Real>* _output;
-
-  void createFFTObject(int size);
+  void ensureFFTObject(std::size_t size);
 };
 
 } // namespace standard

@@ -21,7 +21,7 @@
 #define ESSENTIA_ATOMIC_H
 
 
-#if defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
 
 namespace essentia {
 

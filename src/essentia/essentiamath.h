@@ -1240,7 +1240,7 @@ template <typename T> T pearsonCorrelationCoefficient(const std::vector<T>& x, c
   T yStddev = stddev(y, yMean);
 
   // When dealing with constants corraltion is 0 by convention. 
-  if ((xStddev == (T)0.0) || (xStddev == (T)0.0) || (xStddev == (T)0.0)) return (T) 0.0;
+  if ((xStddev == (T)0.0) || (yStddev == (T)0.0)) return (T) 0.0;
   
   T corr = cov / (xStddev * yStddev);
 

@@ -40,25 +40,17 @@ void StartStopSilence::compute() {
   int& start = _startSilenceSource.get();
   int& stop = _stopSilenceSource.get();
 
-  // should output the first non-silent frame, thus:
-  if (_wasSilent) {
-    _startSilence++;
-    _wasSilent = false;
-  }
-
-  bool silentFrame = instantPower(frame) < _threshold;
-  if (silentFrame && (_stopSilence == _startSilence)) {
-    _startSilence = _nFrame;
-    _wasSilent = true;
-  }
-
+  const bool silentFrame = instantPower(frame) < _threshold;
   if (!silentFrame) {
+    if (_wasSilent) {
+      _startSilence = _nFrame;
+      _wasSilent = false;
+    }
     _stopSilence = _nFrame;
   }
-
-
-  if (_startSilence > _stopSilence) {
-    _stopSilence = _startSilence;
+  else if (_wasSilent) {
+    // Until the first sound, retain the existing no-sound frame convention.
+    _startSilence = _stopSilence = _nFrame;
   }
 
   start = _startSilence;
@@ -70,7 +62,7 @@ void StartStopSilence::reset() {
   _startSilence = 0;
   _stopSilence = 0;
   _nFrame = 0;
-  _wasSilent = false;
+  _wasSilent = true;
 }
 
 } // essentia standard

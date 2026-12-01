@@ -18,7 +18,6 @@
  */
 
 #include "ifftwcomplex.h"
-#include "fftw.h"
 
 using namespace std;
 using namespace essentia;
@@ -26,9 +25,9 @@ using namespace standard;
 
 const char* IFFTWComplex::name = "IFFTC";
 const char* IFFTWComplex::category = "Standard";
-const char* IFFTWComplex::description = DOC("This algorithm calculates the inverse short-term Fourier transform (STFT) of an array of complex values using the FFT algorithm. The resulting frame has a size equal to the input fft frame size. The inverse Fourier transform is not defined for frames which size is less than 2 samples. Otherwise an exception is thrown.\n"
+const char* IFFTWComplex::description = DOC("This algorithm calculates the inverse short-term Fourier transform (STFT) of an array of complex values using the FFT algorithm. The resulting frame has a size equal to the input fft frame size.\n"
 "\n"
-"An exception is thrown if the input's size is not larger than 1.\n"
+"An exception is thrown if the input is empty.\n"
 "\n"
 "References:\n"
 "  [1] Fast Fourier transform - Wikipedia, the free encyclopedia,\n"
@@ -36,70 +35,28 @@ const char* IFFTWComplex::description = DOC("This algorithm calculates the inver
 "  [2] Fast Fourier Transform -- from Wolfram MathWorld,\n"
 "  http://mathworld.wolfram.com/FastFourierTransform.html");
 
-
-IFFTWComplex::~IFFTWComplex() {
-  ForcedMutexLocker lock(FFTW::globalFFTWMutex);
-
-  fftwf_destroy_plan(_fftPlan);
-  fftwf_free(_input);
-  fftwf_free(_output);
-}
-
 void IFFTWComplex::compute() {
-
-  const std::vector<std::complex<Real> >& fft = _fft.get();
-  std::vector<std::complex<Real> >& signal = _signal.get();
-
-  // check if input is OK
-  int size = (int)fft.size();
-  if (size <= 0) {
-    throw EssentiaException("IFFTComplex: Input size cannot be 0 or 1");
-  }
-  if ((_fftPlan == 0) ||
-      ((_fftPlan != 0) && _fftPlanSize != size)) {
-    createFFTObject(size);
+  const auto& fft = _fft.get();
+  auto& signal = _signal.get();
+  const auto size = fft.size();
+  if (size == 0) {
+    throw EssentiaException("IFFTComplex: Input size cannot be 0");
   }
 
-  // copy input into plan
-  memcpy(_input, &fft[0], size*sizeof(complex<Real>));
-
-  // calculate the fft
-  fftwf_execute(_fftPlan);
-
-  // copy result from plan to output vector
+  ensureFFTObject(size);
   signal.resize(size);
-  memcpy(&signal[0], _output, size*sizeof(complex<Real>));
-
-  if (_normalize) {
-    Real norm = (Real)size;
-    
-    for (int i = 0; i < size; i++) {
-      signal[i] /= norm;
-    }
-  }
+  _fftPlan->execute(fft, signal, _normalize ? Real(1) / Real(size) : Real(1));
 }
 
 void IFFTWComplex::configure() {
-  createFFTObject(parameter("size").toInt());
+  ensureFFTObject(parameter("size").toInt());
   _normalize = parameter("normalize").toBool();
 }
 
-void IFFTWComplex::createFFTObject(int size) {
-  ForcedMutexLocker lock(FFTW::globalFFTWMutex);
-
-  // create the temporary storage array
-  fftwf_free(_input);
-  fftwf_free(_output);
-  _input = (complex<Real>*)fftwf_malloc(sizeof(complex<Real>)*size);
-  _output = (complex<Real>*)fftwf_malloc(sizeof(complex<Real>)*size);
-
-  if (_fftPlan != 0) {
-    fftwf_destroy_plan(_fftPlan);
+void IFFTWComplex::ensureFFTObject(std::size_t size) {
+  if (!_fftPlan || _fftPlanSize != size) {
+    _fftPlan.emplace(size, ossia::exact_fft::kind::complex_inverse);
+    _fftPlanSize = size;
   }
-
-  //_fftPlan = fftwf_plan_dft_c2r_1d(size, (fftwf_complex*)_input, _output, FFTW_MEASURE);
-  _fftPlan = fftwf_plan_dft_1d(size, (fftwf_complex*)_input, (fftwf_complex*)_output, FFTW_BACKWARD, FFTW_ESTIMATE);
-  _fftPlanSize = size;
-
 }
 

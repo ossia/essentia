@@ -18,8 +18,6 @@
  */
 
 #include "fftwcomplex.h"
-#include "fftw.h"
-#include "essentia.h"
 
 using namespace std;
 using namespace essentia;
@@ -27,7 +25,7 @@ using namespace standard;
 
 const char* FFTWComplex::name = "FFTC";
 const char* FFTWComplex::category = "Standard";
-const char* FFTWComplex::description = DOC("This algorithm computes the complex short-term Fourier transform (STFT) of a complex array using the FFT algorithm. If the `negativeFrequencies` flag is set on, the resulting fft has a size of (s/2)+1, where s is the size of the input frame. Otherwise, output matches the input size.\n"
+const char* FFTWComplex::description = DOC("This algorithm computes the complex short-term Fourier transform (STFT) of a complex array using the FFT algorithm. If the `negativeFrequencies` flag is off, the resulting fft has a size of (s/2)+1, where s is the size of the input frame. Otherwise, output matches the input size.\n"
 "At the moment FFT can only be computed on frames which size is even and non zero, otherwise an exception is thrown.\n"
 "\n"
 "References:\n"
@@ -36,79 +34,38 @@ const char* FFTWComplex::description = DOC("This algorithm computes the complex 
 "  [2] Fast Fourier Transform -- from Wolfram MathWorld,\n"
 "  http://mathworld.wolfram.com/FastFourierTransform.html");
 
-
-FFTWComplex::~FFTWComplex() {
-  ForcedMutexLocker lock(FFTW::globalFFTWMutex);
-
-  // we might have called essentia::shutdown() before this algorithm goes out
-  // of scope, so make sure we're not doing stupid things here
-  // This will cause a memory leak then, but it is definitely a better choice
-  // than a crash (right, right??? :-) )
-  if (essentia::isInitialized()) {
-    fftwf_destroy_plan(_fftPlan);
-    fftwf_free(_input);
-    fftwf_free(_output);
-  }
-}
-
 void FFTWComplex::compute() {
-
-  const std::vector<std::complex<Real> >& signal = _signal.get();
-  std::vector<std::complex<Real> >& fft = _fft.get();
-
-  // check if input is OK
-  int size = int(signal.size());
+  const auto& signal = _signal.get();
+  auto& fft = _fft.get();
+  const auto size = signal.size();
   if (size == 0) {
     throw EssentiaException("FFT: Input size cannot be 0");
   }
 
-  if ((_fftPlan == 0) ||
-      ((_fftPlan != 0) && _fftPlanSize != size)) {
-    createFFTObject(size);
+  ensureFFTObject(size);
+  const auto bins = _negativeFrequencies ? size : size / 2 + 1;
+  if (&signal == &fft) {
+    // The full input is still needed if the output overwrites a prefix of it.
+    _fftPlan->execute(signal, std::span{fft}.first(bins));
+    fft.resize(bins);
   }
-
-  // copy input into plan
-  memcpy(_input, &signal[0], size*sizeof(complex<Real>));
-
-  // calculate the fft
-  fftwf_execute(_fftPlan);
-
-  // copy result from plan to output vector
-  if (_negativeFrequencies){
-    fft.resize(size);
-    memcpy(&fft[0], _output, (size)*sizeof(complex<Real>));
-  }
-  else{
-    fft.resize(size/2+1);
-    memcpy(&fft[0], _output, (size/2+1)*sizeof(complex<Real>));
+  else {
+    fft.resize(bins);
+    _fftPlan->execute(signal, fft);
   }
 }
 
 void FFTWComplex::configure() {
-  createFFTObject(parameter("size").toInt());
+  ensureFFTObject(parameter("size").toInt());
   _negativeFrequencies = parameter("negativeFrequencies").toBool();
 }
 
-void FFTWComplex::createFFTObject(int size) {
-  ForcedMutexLocker lock(FFTW::globalFFTWMutex);
-
-  // This is only needed because at the moment we return half of the spectrum,
-  // which means that there are 2 different input signals that could yield the
-  // same FFT...
+void FFTWComplex::ensureFFTObject(std::size_t size) {
   if (size % 2 == 1) {
     throw EssentiaException("FFT: can only compute FFT of arrays which have an even size");
   }
-
-  // create the temporary storage array
-  fftwf_free(_input);
-  fftwf_free(_output);
-  _input = (complex<Real>*)fftwf_malloc(sizeof(complex<Real>)*size);
-  _output = (complex<Real>*)fftwf_malloc(sizeof(complex<Real>)*size);
-
-  if (_fftPlan != 0) {
-    fftwf_destroy_plan(_fftPlan);
+  if (!_fftPlan || _fftPlanSize != size) {
+    _fftPlan.emplace(size, ossia::exact_fft::kind::complex_forward);
+    _fftPlanSize = size;
   }
-
-  _fftPlan = fftwf_plan_dft_1d(size, (fftwf_complex*)_input, (fftwf_complex*)_output, FFTW_FORWARD, FFTW_ESTIMATE);
-  _fftPlanSize = size;
 }

@@ -141,7 +141,7 @@ void SNR::compute() {
     for (uint i = 0; i < _specSize; i++)
       _XPsdEst[i] = _noisePsd[i] * snrPrior[i];
 
-    _snrAverage = mean(_XPsdEst) / mean(_noisePsd);
+    _snrAverage = mean(_XPsdEst) / std::max(mean(_noisePsd), _eps);
 
     // An Exponenitial Moving Average filtered version is also returned.
     UpdateEMA(_alphaEma, _snrAverageEma, _snrAverage);
@@ -184,7 +184,7 @@ void SNR::SNRPriorEst(Real alpha, std::vector<Real> &snrPrior,
                       std::vector<Real> noisePsd,
                       std::vector<Real> snrInst) {
   for (uint i = 0; i < _specSize; i++) {
-    snrPrior[i] = alpha * pow(mmse[i], 2.f) / noisePsd[i] +
+    snrPrior[i] = alpha * pow(mmse[i], 2.f) / std::max(noisePsd[i], _eps) +
                   (1 - alpha) * std::max(snrInst[i], 0.f);
     if (snrPrior[i] == 0.f)
       snrPrior[i] += _eps;
@@ -196,7 +196,7 @@ void SNR::SNRPostEst(std::vector<Real> &snrPost,
                 std::vector<Real> noisePsd,
                 std::vector<Real> Y) {
   for (uint i = 0; i < _specSize; i++) {
-    snrPost[i] = pow(Y[i], 2.f) / noisePsd[i];
+    snrPost[i] = pow(Y[i], 2.f) / std::max(noisePsd[i], _eps);
     if (snrPost[i] == 0.f)
       snrPost[i] += _eps;
     }
@@ -226,10 +226,10 @@ void SNR::MMSE(std::vector<Real> &mmse,
 
   for (uint i = 0; i < _specSize; i++) {
     if (v[i] > 10.f) {
-      mmse[i] = v[i] * Y[i] / snrPost[i];
+      mmse[i] = v[i] * Y[i] / std::max(snrPost[i], _eps);
     }
     else {
-      mmse[i] = g * (sqrt(v[i]) / snrPost[i]) * 
+      mmse[i] = g * (sqrt(v[i]) / std::max(snrPost[i], _eps)) *
                 exp(-v[i] / 2.f) * 
                 ((1 + v[i]) * cephes::iv(0.f, v[i] / 2.f) +
                 v[i] * cephes::iv(1.f, v[i] / 2.f)) * Y[i];
@@ -266,6 +266,7 @@ void SNR::reset() {
   _XPsdEst.assign(_specSize, 0.f);
 
   _snrAverageEma = 0.f;
+  _snrAverage = 0.f;
 
   _windowing->configure("size", _frameSize,
                         "type", "hann",

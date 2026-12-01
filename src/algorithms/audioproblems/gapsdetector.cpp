@@ -193,16 +193,16 @@ void GapsDetector::compute() {
     for (uint i = 0; i < uFlanks.size(); i++) {
       uint remaining =
           std::max((int)(_postpowerSamples + uFlanks[i] - _frameSize), 0);
+      const Real endTime = (Real)((offset + uFlanks[i]) / _sampleRate);
       for (uint j = 0; j < _gaps.size(); j++) {
-        if (_gaps[j].active) {
+        if (_gaps[j].active && _gaps[j].start <= endTime) {
           _gaps[j].active = false;
-          _gaps[j].end = (Real)((offset + uFlanks[i]) / _sampleRate);
+          _gaps[j].end = endTime;
           _gaps[j].remaining = remaining;
           uint last = std::min(_frameSize, uFlanks[i] + _postpowerSamples);
-          std::vector<Real> rBuffer(last - uFlanks[i], 0.f);
           uint l = 0;
-          _gaps[j].rBuffer.resize(_frameSize - uFlanks[i]);
-          for (uint k = uFlanks[i]; k < _frameSize; k++, l++)
+          _gaps[j].rBuffer.resize(last - uFlanks[i]);
+          for (uint k = uFlanks[i]; k < last; k++, l++)
             _gaps[j].rBuffer[l] = frame[k];
           break;
         }
