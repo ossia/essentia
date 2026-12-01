@@ -30,9 +30,6 @@ static const Real _freqsMask[] = {0., 20., 25., 31.5, 40., 50., 63., 80.,
 	1600., 2000., 2500., 3150., 4000., 5000., 6300., 8000., 9000., 10000.,
 	12500., 15000., 20000.,  25100};
 
-static Real _weightMask[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
 static const Real _weights[] = {-75.8, -70.1, -60.8, -52.1, -44.2, -37.5,
 	-31.3, -25.6, -20.9, -16.5, -12.6, -9.6, -7.0, -4.7, -3.0, -1.8, -0.8,
@@ -115,54 +112,29 @@ void PitchYinFFT::configure() {
 }
 
 void PitchYinFFT::spectralWeights(std::string weighting) {
-  int i = 0, j = 1;
-  Real freq = 0, a0 = 0, a1 = 0, f0 = 0, f1 = 0;
-  int _maskSize = 34;
-  if (weighting == "custom") {
-    for (int n=0; n<_maskSize; n++)
-      _weightMask[n] = _weights[n];
-  }
-  else if (weighting == "A") {
-    for (int n=0; n<_maskSize; n++)
-      _weightMask[n] = _aWeighting[n];
-  }
-  else if (weighting == "B") {
-    for (int n=0; n<_maskSize; n++)
-      _weightMask[n] = _bWeighting[n];
-  }
-  else if (weighting == "C") {
-    for (int n=0; n<_maskSize; n++)
-      _weightMask[n] = _cWeighting[n];
-  }
-  else if (weighting == "D") {
-    for (int n=0; n<_maskSize; n++)
-      _weightMask[n] = _dWeighting[n];
-  }
-    
-  for (i=0; i < int(_weight.size()); ++i) {
-    freq = (Real)i/(Real)_frameSize*_sampleRate;
-    while (freq > _freqsMask[j]) {
-      j +=1;
-    }
-    a0 = _weightMask[j-1];
-    f0 = _freqsMask[j-1];
-    a1 = _weightMask[j];
-    f1 = _freqsMask[j];
-    if (f0 == f1) { // just in case
-      _weight[i] = a0;
-    }
-    else if (f0 == 0) { // y = ax+b
-      _weight[i] = (a1-a0)/f1*freq + a0;
+  const Real* weights = _zWeighting;
+  if (weighting == "custom") weights = _weights;
+  else if (weighting == "A") weights = _aWeighting;
+  else if (weighting == "B") weights = _bWeighting;
+  else if (weighting == "C") weights = _cWeighting;
+  else if (weighting == "D") weights = _dWeighting;
+
+  const int maskSize = sizeof(_freqsMask) / sizeof(_freqsMask[0]);
+  int j = 1;
+  for (int i = 0; i < int(_weight.size()); ++i) {
+    const Real freq = Real(i) / Real(_frameSize) * _sampleRate;
+    while (j < maskSize - 1 && freq > _freqsMask[j]) ++j;
+    Real weight;
+    if (freq >= _freqsMask[maskSize - 1]) {
+      // The tabulated curve ends at 25.1 kHz. Hold its last value above it.
+      weight = weights[maskSize - 1];
     }
     else {
-      _weight[i] = (a1-a0)/(f1-f0)*freq +
-        (a0 - (a1 - a0)/(f1/f0 - 1.));
+      const Real fraction = (freq - _freqsMask[j - 1]) /
+                            (_freqsMask[j] - _freqsMask[j - 1]);
+      weight = weights[j - 1] + fraction * (weights[j] - weights[j - 1]);
     }
-    while (freq > _freqsMask[j]) {
-      j +=1;
-    }
-    // could be sqrt of this too
-    _weight[i] = db2lin(_weight[i]/2.0);
+    _weight[i] = db2lin(weight / 2.0);
   }
 }
 

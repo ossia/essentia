@@ -21,7 +21,8 @@
 
 #ifdef OS_WIN32
 #include <fcntl.h>
-#include <io.h> // _mktemp
+#include <io.h> // _mktemp, _open
+#include <sys/stat.h> // _S_IREAD, _S_IWRITE
 #endif // OS_WIN32
 
 using namespace std;
@@ -29,13 +30,11 @@ using namespace std;
 namespace essentia {
 
 #ifdef OS_WIN32
-#define _S_IREAD 256
-#define _S_IWRITE 128
 int mkstemp(char *tmpl) {
   int ret=-1;
 
   _mktemp(tmpl);
-  ret=open(tmpl,O_RDWR|O_BINARY|O_CREAT|O_EXCL|_O_SHORT_LIVED, _S_IREAD|_S_IWRITE);
+  ret=_open(tmpl,_O_RDWR|_O_BINARY|_O_CREAT|_O_EXCL|_O_SHORT_LIVED, _S_IREAD|_S_IWRITE);
   return ret;
 }
 #endif // OS_WIN32

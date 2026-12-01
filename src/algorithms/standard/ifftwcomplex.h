@@ -21,9 +21,9 @@
 #define ESSENTIA_IFFTWCOMPLEX_H
 
 #include "algorithm.h"
-#include "threading.h"
+#include <ossia/audio/fft.hpp>
 #include <complex>
-#include <fftw3.h>
+#include <optional>
 
 namespace essentia {
 namespace standard {
@@ -36,12 +36,10 @@ class IFFTWComplex : public Algorithm {
 
  public:
 
-  IFFTWComplex() : _fftPlan(0), _input(0), _output(0) {
+  IFFTWComplex() {
     declareInput(_fft, "fft", "the input frame");
     declareOutput(_signal, "frame", "the complex IFFT of the input frame");
   }
-
-  ~IFFTWComplex();
 
   void declareParameters() {
     declareParameter("size", "the expected size of the input frame. This is purely optional and only targeted at optimizing the creation time of the FFT object", "[1,inf)", 1024);
@@ -57,13 +55,11 @@ class IFFTWComplex : public Algorithm {
   static const char* description;
 
  protected:
-  fftwf_plan _fftPlan;
-  int _fftPlanSize;
-  std::complex<Real>* _input;
-  std::complex<Real>* _output;
-  bool _normalize;
+  std::optional<ossia::exact_fft> _fftPlan;
+  std::size_t _fftPlanSize = 0;
+  bool _normalize = true;
 
-  void createFFTObject(int size);
+  void ensureFFTObject(std::size_t size);
 };
 
 } // namespace standard

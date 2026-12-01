@@ -139,9 +139,9 @@ void TriangularBarkBands::compute() {
                 bands[i] += (spectrum[j]) * _filterCoefficients[i][j];
             }
             
-            if (_isLog)
-                bands[i] = log2(1 + bands[i]);
         }
+        if (_isLog)
+            bands[i] = log2(1 + bands[i]);
     }
 }
 

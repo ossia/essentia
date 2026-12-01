@@ -198,7 +198,9 @@ typedef unsigned int uint;
 
 // define ESSENTIA_EXPORTS when building the DLL, don't when importing it
 // into your application.
-#if ESSENTIA_EXPORTS
+#if defined(OS_WIN32) && defined(ESSENTIA_STATIC)
+#  define ESSENTIA_API
+#elif ESSENTIA_EXPORTS
 #  define ESSENTIA_API ESSENTIA_DLLEXPORT
 #else
 #  define ESSENTIA_API ESSENTIA_DLLIMPORT

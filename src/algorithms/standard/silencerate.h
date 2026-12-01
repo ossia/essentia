@@ -39,7 +39,7 @@ class SilenceRate : public Algorithm {
     declareInput(_frame, "frame", "the input frame");
   }
 
-  ~SilenceRate() {}
+  ~SilenceRate() { clearOutputs(); }
 
   void declareParameters() {
     declareParameter("thresholds", "the threshold values", "", std::vector<Real>());

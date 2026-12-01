@@ -70,7 +70,7 @@ void Welch::initBuffers() {
 
   _psdBuffer.assign(_averagingFrames, vector<Real>(_spectSize, 0.f));
 
-  vector<Real> ones( _fftSize, 1.f);
+  vector<Real> ones(_frameSize, 1.f);
   _window->input("frame").set(ones);
   _window->compute();
 

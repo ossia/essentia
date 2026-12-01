@@ -47,6 +47,10 @@ class FalseStereoDetector : public Algorithm {
     _demuxer = AlgorithmFactory::create("StereoDemuxer");
   }
 
+  ~FalseStereoDetector() {
+    delete _demuxer;
+  }
+
   void declareParameters() {
     declareParameter("silenceThreshold", "Silent frames will be skkiped.", "(-inf,0)", -70);
     declareParameter("correlationThreshold", "threshold to activate the isFalseStereo flag", "[-1,1]", 0.9995);

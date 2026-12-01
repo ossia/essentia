@@ -73,7 +73,8 @@ void Panning::calculateHistogram(const vector<Real>& subL, const vector<Real>& s
   }
 
   for(int i = 0; i < (int)subRatios.size(); i++) {
-    index = int(floor(_panningBins * subRatios[i]));
+    index = std::max(0, std::min(_panningBins - 1,
+                                int(floor(_panningBins * subRatios[i]))));
     histogram[index] += subL[i] + subR[i];
   }
 }
