@@ -67,11 +67,14 @@ PY
 fi
 
 brew install python
-python_prefix=$(brew --prefix python)
-"$prefix/bin/python3" -c 'import platform, sys; assert platform.machine() == sys.argv[1]' "$arch"
+# cibuildwheel installs itself with this interpreter's pip. A venv seeds pip
+# from ensurepip without relying on the bottle's global site-packages path.
+driver_env="$RUNNER_TEMP/wheel-python"
+"$prefix/bin/python3" -m venv "$driver_env"
+"$driver_env/bin/python" -c 'import pip, platform, sys; assert platform.machine() == sys.argv[1]' "$arch"
 # before-all calls unversioned python. cibuildwheel puts its per-wheel Python
 # ahead of these paths later, when building and importing the extension.
-printf '%s\n' "$prefix/bin" "$python_prefix/libexec/bin" >> "$GITHUB_PATH"
+printf '%s\n' "$prefix/bin" "$driver_env/bin" >> "$GITHUB_PATH"
 {
   echo 'HOMEBREW_FAKE_MACOS=15.0'
   echo 'HOMEBREW_NO_AUTO_UPDATE=1'
@@ -83,4 +86,4 @@ printf '%s\n' "$prefix/bin" "$python_prefix/libexec/bin" >> "$GITHUB_PATH"
     if [[ $tool == clang ]]; then echo "CC=$driver"; else echo "CXX=$driver"; fi
   done
 } >> "$GITHUB_ENV"
-echo "python=$prefix/bin/python3" >> "$GITHUB_OUTPUT"
+echo "python=$driver_env/bin/python" >> "$GITHUB_OUTPUT"
