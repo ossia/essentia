@@ -39,27 +39,29 @@ PY
     [[ -n $missing ]] || break
     head=$(git -C "$tap" rev-parse HEAD)
     api="https://api.github.com/repos/Homebrew/homebrew-core/commits?sha=$head&path=$missing&per_page=20"
-    before_change=
+    candidate=
     for (( page=1; ; ++page )); do
-      revisions=$(curl -fsSL "$api&page=$page" | jq -r '.[] | [.sha,.parents[0].sha] | @tsv')
+      revisions=$(curl -fsSL "$api&page=$page" | jq -r '
+        .[] | [.sha, .parents[0].sha, (.commit.message | split("\n")[0])] | @tsv')
       if [[ -z $revisions ]]; then
         # A newly named dependency may never have had an Intel bottle (for
         # example the newest Python minor). Re-resolve before its introduction.
         break
       fi
-      while read -r rev parent; do
+      while read -r rev parent subject; do
+        candidate=$parent
+        # A version bump can still contain the previous version's checksums
+        # until Homebrew publishes the actual bottles in a separate commit.
+        [[ "$subject" == *": update "*" bottle." ]] || continue
         recipe=$(curl -fsSL "https://raw.githubusercontent.com/Homebrew/homebrew-core/$rev/$missing")
         if grep -Eq '^[[:space:]]*sha256([[:space:]].*)?[[:space:]](all|sequoia|sonoma|ventura):' <<< "$recipe"; then
-          # Keep unrelated recipes as recent as possible: move to immediately
-          # before the change that removed the last compatible bottle.
-          : "${before_change:=$rev}"
+          candidate=$rev
           break 2
         fi
-        before_change=$parent
       done <<< "$revisions"
     done
-    echo "Resolving Intel dependencies before the unbottled $missing change: $before_change"
-    git -C "$tap" fetch --quiet --depth=1 origin "${before_change:?no formula history for $missing}"
+    echo "Resolving the published Intel bottle for $missing at $candidate"
+    git -C "$tap" fetch --quiet --depth=1 origin "${candidate:?no formula history for $missing}"
     git -C "$tap" checkout --quiet --detach FETCH_HEAD
   done
 fi
