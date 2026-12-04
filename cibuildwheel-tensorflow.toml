@@ -41,15 +41,14 @@ before-all = [
   # Tensorflow bottle has a minimum target of 15.2 which is too new.
   # We could build from source as a workaround, however, it takes too much time on the CI worker.
   # To keep it simple, just use the bottles available for tensorflow.
-  "brew install tensorflow",
+  "brew install libtensorflow",
   # ---
   # Building tensorflow from source:
   #"echo Checking available SDKs:",
   #"xcodebuild -showsdks",
   #"SDKROOT=$(xcrun --sdk macosx13.0 --show-sdk-path) brew install --build-from-source tensorflow",
   # ---
-  # Override VIRTUAL_ENV set by cibuildwheel to ensure global install
-  "VIRTUAL_ENV=/usr/local python waf configure --with-tensorflow --pkg-config-path=\"${PKG_CONFIG_PATH}\"",
+  "python waf configure --prefix=\"$(brew --prefix)\" --with-tensorflow --pkg-config-path=\"${PKG_CONFIG_PATH}\"",
   "python waf",
   "python waf install",
   # Monkey-patch package name.
@@ -57,8 +56,8 @@ before-all = [
   "sed 's/^name *= *\"essentia\"$/name = \"essentia-tensorflow\"/' pyproject.toml > pyproject.toml.patched && mv pyproject.toml.patched pyproject.toml"
 ]
 
-# FIXME Temporarily disable testing on macos-13 runner. The wheel is tagged as macosx_14_2 due to the Tensorflow dependency, so it can't be installed by pip ("not a supported wheel on this platform").
-#test-command = "python -c 'import essentia; import essentia.standard; import essentia.streaming; from essentia.standard import MonoLoader, MetadataReader, YamlInput, Chromaprinter, TensorflowPredict'"
+# Both macOS rows now run on a host new enough to install their repaired wheels.
+test-command = "python -c 'import essentia; import essentia.standard; import essentia.streaming; from essentia.standard import MonoLoader, MetadataReader, YamlInput, Chromaprinter, TensorflowPredict'"
 
 
 [[tool.cibuildwheel.overrides]]
@@ -84,10 +83,9 @@ before-all = [
   #"xcodebuild -showsdks",
   #"SDKROOT=$(xcrun --sdk macosx14.0 --show-sdk-path) brew install --build-from-source tensorflow",
   # ---
-  # Override VIRTUAL_ENV set by cibuildwheel to ensure global install
-  "VIRTUAL_ENV=/usr/local python waf configure --with-tensorflow --pkg-config-path=\"${PKG_CONFIG_PATH}\" --arch arm64 --no-msse",
+  "python waf configure --prefix=\"$(brew --prefix)\" --with-tensorflow --pkg-config-path=\"${PKG_CONFIG_PATH}\" --arch arm64 --no-msse",
   "python waf",
-  "sudo python waf install",
+  "python waf install",
   # Monkey-patch package name.
   # We could have a separate pyproject.toml configuration, but the build backend does not accept custom configuration filepaths.
   "sed 's/^name *= *\"essentia\"$/name = \"essentia-tensorflow\"/' pyproject.toml > pyproject.toml.patched && mv pyproject.toml.patched pyproject.toml"
@@ -103,7 +101,7 @@ before-all = [
 repair-wheel-command = [
   "delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}",
   "mkdir -p {dest_dir}/essentia/.dylibs",
-  "cp /opt/homebrew/opt/sdl2/lib/libSDL2*.dylib {dest_dir}/essentia/.dylibs",
+  "cp \"$(brew --prefix sdl2)/lib/\"libSDL2*.dylib {dest_dir}/essentia/.dylibs",
   "wheel_rel=$(echo {wheel} | grep -o '[^/]*$')",
   "cd {dest_dir} && zip -u {dest_dir}/$wheel_rel essentia/.dylibs/*"
 ]

@@ -33,9 +33,9 @@ before-all = [
   "brew install eigen libyaml fftw ffmpeg libsamplerate libtag chromaprint",
   #"brew tap MTG/essentia",
   #"brew install gaia --HEAD",
-  # Override VIRTUAL_ENV set by cibuildwheel to ensure global install
+  # Install beside the libraries that pkg-config will use for the bindings.
   # Skip --with-onnx because on Homebrew onnxruntime is not available for Intel MacOS
-  "VIRTUAL_ENV=/usr/local python waf configure --pkg-config-path=\"${PKG_CONFIG_PATH}\"",
+  "python waf configure --prefix=\"$(brew --prefix)\" --pkg-config-path=\"${PKG_CONFIG_PATH}\"",
   "python waf",
   "python waf install"
 ]
@@ -54,10 +54,9 @@ before-all = [
   "brew install pkg-config gcc readline sqlite gdbm libpng",
   "brew install eigen libyaml fftw ffmpeg libsamplerate libtag chromaprint",
   "brew install onnxruntime",
-  # Override VIRTUAL_ENV set by cibuildwheel to ensure global install
-  "VIRTUAL_ENV=/usr/local python waf configure --with-onnx --std=c++17 --pkg-config-path=\"${PKG_CONFIG_PATH}\" --arch arm64 --no-msse",
+  "python waf configure --prefix=\"$(brew --prefix)\" --with-onnx --std=c++17 --pkg-config-path=\"${PKG_CONFIG_PATH}\" --arch arm64 --no-msse",
   "python waf",
-  "sudo python waf install",
+  "python waf install",
 ]
 
 # On Mac arm64, libavcodec.56.60.100, libavformat.56.40.101 and
@@ -70,7 +69,7 @@ before-all = [
 repair-wheel-command = [
   "delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}",
   "mkdir -p {dest_dir}/essentia/.dylibs",
-  "cp /opt/homebrew/opt/sdl2/lib/libSDL2*.dylib {dest_dir}/essentia/.dylibs",
+  "cp \"$(brew --prefix sdl2)/lib/\"libSDL2*.dylib {dest_dir}/essentia/.dylibs",
   "wheel_rel=$(echo {wheel} | grep -o '[^/]*$')",
   "cd {dest_dir} && zip -u {dest_dir}/$wheel_rel essentia/.dylibs/*"
 ]

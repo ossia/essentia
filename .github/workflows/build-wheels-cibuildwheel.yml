@@ -4,11 +4,14 @@ on: [push, pull_request]
 
 jobs:
   build_wheels:
-    name: ${{ matrix.os }} / ${{ matrix.config }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.platform.runner }} ${{ matrix.platform.arch }} / ${{ matrix.config }}
+    runs-on: ${{ matrix.platform.runner }}
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-15-intel, macos-15]
+        platform:
+          - { runner: ubuntu-24.04, artifact: ubuntu-24.04 }
+          - { runner: xcode-27, arch: x86_64, artifact: macos-15-intel }
+          - { runner: xcode-27, arch: arm64, artifact: macos-15 }
         config: [cibuildwheel, cibuildwheel-tensorflow]
 
     steps:
@@ -20,12 +23,34 @@ jobs:
         # Workaround for https://github.com/actions/checkout/issues/290
         run: git fetch --tags --force
 
+      - name: Set up macOS wheel dependencies
+        if: runner.os == 'macOS'
+        id: macos
+        env:
+          TARGET_ARCH: ${{ matrix.platform.arch }}
+          WHEEL_CONFIG: ${{ matrix.config }}.toml
+        run: arch "-$TARGET_ARCH" /bin/bash packaging/darwin/setup-wheel-homebrew.sh
+
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.0
         with:
           config-file: ${{ matrix.config }}.toml
+          python-path: ${{ steps.macos.outputs.python }}
+        env:
+          CIBW_ARCHS_MACOS: ${{ matrix.platform.arch }}
+
+      - name: Verify macOS wheel tags
+        if: runner.os == 'macOS'
+        env:
+          TARGET_ARCH: ${{ matrix.platform.arch }}
+        run: |
+          # delocate already checks the Mach-O slices at repair time. Also
+          # check what pip will see before uploading this architecture's set.
+          for wheel in wheelhouse/*.whl; do
+            [[ -f "$wheel" && "$wheel" == *-macosx_*_"$TARGET_ARCH".whl ]] || exit 1
+          done
 
       - uses: actions/upload-artifact@v6
         with:
           path: ./wheelhouse/*.whl
-          name: artifact-${{ matrix.os }}-${{ matrix.config }}
+          name: artifact-${{ matrix.platform.artifact }}-${{ matrix.config }}
