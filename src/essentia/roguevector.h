@@ -87,9 +87,15 @@ void RogueVector<T>::setData(T* data) { *reinterpret_cast<T**>(this) = data; }
 
 template <typename T>
 void RogueVector<T>::setSize(size_t size) {
+#if defined(_LIBCPP_ABI_VECTOR_LAYOUT_SIZE_BASED)
+    size_t* bounds = reinterpret_cast<size_t*>(this);
+    bounds[1] = size;
+    bounds[2] = size;
+#else
     T** start = reinterpret_cast<T**>(this);
     *(start+1) = *start + size;
     *(start+2) = *start + size;
+#endif
 }
 
 // libstdc++ implementation (including MinGW).
